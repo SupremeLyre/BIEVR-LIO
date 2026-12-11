@@ -40,6 +40,8 @@ int main(int argc, char** argv) {
   tbb::global_control tbb_control(tbb::global_control::max_allowed_parallelism, n_threads);
   LOG(I, config.max_num_threads > 0, "TBB parallelism limited to " << n_threads << " threads.");
 
+  const size_t point_filter_num = static_cast<size_t>(config.point_filter_num);
+
   auto pipeline = std::make_shared<bievr::Pipeline>(config.pipeline_config);
   auto synchronizer = std::make_shared<bievr::Synchronizer>(pipeline);
   auto lio_pub = std::make_shared<bievr::Publisher>(node, pipeline, "bievr_lio");
@@ -93,7 +95,7 @@ int main(int argc, char** argv) {
           rclcpp::Serialization<sensor_msgs::msg::PointCloud2>().deserialize_message(
               serialized.get(), &msg);
           bievr::StampedIntensityPointcloud pointcloud;
-          if (bievr::msgToPointcloud(msg, pointcloud)) {
+          if (bievr::msgToPointcloud(msg, point_filter_num, pointcloud)) {
             synchronizer->addPointcloud(pointcloud);
           }
         }
@@ -108,10 +110,10 @@ int main(int argc, char** argv) {
               serialized.get(), &msg);
           bievr::StampedIntensityPointcloud pointcloud;
           const bool converted = pc_type == "livox_ros_driver2/msg/CustomMsg"
-              ? bievr::msgToPointcloud(msg, pointcloud)
+              ? bievr::msgToPointcloud(msg, point_filter_num, pointcloud)
               : bievr::conv_detail::livoxToStampedIntensity(
                     msg, bievr::conv_detail::stampToNs(msg.header.stamp), "00_conversion_livox",
-                    pointcloud);
+                    point_filter_num, pointcloud);
           if (converted) {
             synchronizer->addPointcloud(pointcloud);
           }
